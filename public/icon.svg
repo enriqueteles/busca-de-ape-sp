@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Ícone do Busca de Apê SP: casa com um pino de mapa no lugar da porta -->
+  <rect width="64" height="64" rx="14" fill="#2563eb"/>
+  <path d="M32 12 9 31.5a2.2 2.2 0 0 0 2.9 3.3L15 32.2V49a3 3 0 0 0 3 3h28a3 3 0 0 0 3-3V32.2l3.1 2.6a2.2 2.2 0 0 0 2.9-3.3Z" fill="#fff"/>
+  <path d="M32 29.5a7.5 7.5 0 0 0-7.5 7.5c0 5.4 7.5 13 7.5 13s7.5-7.6 7.5-13a7.5 7.5 0 0 0-7.5-7.5Z" fill="#2563eb"/>
+  <circle cx="32" cy="37" r="2.8" fill="#fff"/>
+</svg>
