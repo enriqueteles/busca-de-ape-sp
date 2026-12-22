@@ -5,7 +5,8 @@ import path from "node:path";
 import * as listingsApi from "./api/listings.js";
 import * as checkApi from "./api/check.js";
 import * as importApi from "./api/import.js";
-const ROUTES = { "/api/listings": listingsApi, "/api/check": checkApi, "/api/import": importApi };
+const ROUTES = { "/api/listings": listingsApi, "/api/check": checkApi, "/api/import": importApi, "/api/login": loginApi };
+import * as loginApi from "./api/login.js";
 import { backend } from "./lib/store.js";
 
 const PUB = path.join(import.meta.dirname, "public");
@@ -20,7 +21,7 @@ http.createServer(async (req, res) => {
       const fn = api[req.method];
       if (!fn) { res.writeHead(405).end(); return; }
       const chunks = []; for await (const c of req) chunks.push(c);
-      const r = await fn(new Request(url, { method: req.method, headers: { "content-type": req.headers["content-type"] || "" }, body: chunks.length ? Buffer.concat(chunks) : undefined }));
+      const r = await fn(new Request(url, { method: req.method, headers: { "content-type": req.headers["content-type"] || "", cookie: req.headers.cookie || "" }, body: chunks.length ? Buffer.concat(chunks) : undefined }));
       res.writeHead(r.status, Object.fromEntries(r.headers));
       res.end(Buffer.from(await r.arrayBuffer()));
       return;

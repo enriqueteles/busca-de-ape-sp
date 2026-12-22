@@ -5,6 +5,7 @@
 // de anúncio, que os robots.txt dos portais permitem.
 import { getOne, putOne } from "../lib/store.js";
 import { locked } from "../lib/lock.js";
+import { exige } from "../lib/auth.js";
 import { USERS, forViewer } from "../lib/visits.js";
 
 export const maxDuration = 30; // segundos (Vercel): o site do anúncio pode demorar até 10 s por salto
@@ -62,7 +63,7 @@ async function inspect(url) {
   return { status: "indefinido", detail: "Redirecionamentos demais." };
 }
 
-export async function POST(req) {
+export const POST = exige("editar", async req => {
   try {
     const id = new URL(req.url).searchParams.get("id");
     if (!id || !ID.test(id)) return json({ error: "id inválido" }, 400);
@@ -84,4 +85,4 @@ export async function POST(req) {
     console.error(e);
     return json({ error: e.message }, 500);
   }
-}
+});

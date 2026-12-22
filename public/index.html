@@ -356,6 +356,18 @@ a.lnk:hover{background:var(--accent);color:var(--accent-fg)}
 .photos .ph.broken img{display:none}
 .photos .ph.broken::after{content:"Foto indisponível";position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--muted)}
 @media (max-width:480px){.photos{height:150px}}
+/* ---------- entrada por senha e modo só visualização ---------- */
+.login{position:fixed;inset:0;z-index:5000;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
+.login form{width:min(360px,100%);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:24px;display:flex;flex-direction:column;gap:12px}
+.login h2{margin:0;font-size:20px;letter-spacing:-.02em}
+.login p{margin:0;color:var(--muted);font-size:13px}
+.login label{font-size:13px;font-weight:500;display:flex;flex-direction:column;gap:5px}
+.login input{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff;color:var(--fg);width:100%}
+.login .err{color:var(--bad);font-size:13px;min-height:1.5em}
+.ro .search,.ro #addform,.ro #pending,.ro #found,.ro #verify,.ro .composer,.ro .ib,.ro .imp,.ro .cdel,.ro .vfoot{display:none!important}
+.sair{border:0;background:transparent;color:var(--muted);font-size:12px;padding:4px 8px;border-radius:7px}
+.sair:hover{background:var(--soft);color:var(--fg)}
+
 /* ---------- visitados: avaliação por categoria e ranking ---------- */
 .ib.visit{color:var(--accent);background:var(--accent-soft);font-weight:600}
 .ib.visit:hover{background:#cddcff;color:#1d4ed8}
@@ -584,7 +596,7 @@ const srcBadge=d=>{ const s=srcInfo(d.source); return h("span",{class:"srcb",sty
 const MIN_AREA = 60, MIN_QUARTOS = 2;
 const COL = "listings";
 
-let db = null, canWrite = true, dbTried = false;
+let db = null, canWrite = true, dbTried = false, readOnly = false;
 let items = new Map();       // id -> data
 let selected = null, pickFor = null;
 const state = {tab:"ativos", sort:"recent", onlyok:false, budget:5500, sources:[]}; // sources vazio = todas as fontes
@@ -598,7 +610,33 @@ if(!USERS[me]) me=null;
 function setMe(u){ me=USERS[u]? u : null; try{ localStorage.setItem("apsp-user", me||""); }catch(e){} render(); if(db) db.refresh().catch(()=>{}); if(me && typeof processPending==="function") processPending(); }
 const uname=u=>USERS[u]?.name || "Alguém";
 function av(u){ const x=USERS[u]; return x? h("span",{class:"av",style:`--uc:${x.c}`,title:x.name,"aria-hidden":"true"}, x.name[0]) : h("span",{class:"av anon","aria-hidden":"true"},"?"); }
+function setPapel(p){
+  const ro=p==="ver"; if(ro===readOnly) return;
+  readOnly=ro; canWrite=!ro; if(ro) me=null;
+  document.body.classList.toggle("ro",ro);
+}
+async function sair(){ await fetch("/api/login",{method:"DELETE"}).catch(()=>{}); location.reload(); }
+const sairBtn=()=>h("button",{type:"button",class:"sair",onclick:sair},"Sair");
+let loginEl=null;
+function showLogin(){
+  if(loginEl) return;
+  const inp=h("input",{type:"password",name:"senha",autocomplete:"current-password",autocapitalize:"none",spellcheck:"false",required:true});
+  const err=h("div",{class:"err",role:"alert"}), go=h("button",{type:"submit",class:"btn primary"},"Entrar");
+  const f=h("form",null, h("h2",null,"Busca de Apê SP"), h("p",null,"Digite a senha de edição ou a de visualização. Este aparelho fica conectado."), h("label",null,"Senha",inp), err, go);
+  f.addEventListener("submit",async e=>{
+    e.preventDefault(); err.textContent=""; go.disabled=true;
+    try{
+      const r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({senha:inp.value})});
+      if(r.ok){ location.reload(); return; }
+      err.textContent= r.status===401? "Senha incorreta. Confira e tente de novo." : r.status===429? "Muitas tentativas. Espere um pouco (até 1 hora) e tente de novo." : "Não consegui entrar agora. Tente de novo.";
+    }catch(_){ err.textContent="Sem conexão com o servidor. Tente de novo."; }
+    go.disabled=false; inp.select();
+  });
+  loginEl=h("div",{class:"login",role:"dialog","aria-modal":"true","aria-label":"Entrar"},f);
+  document.body.append(loginEl); inp.focus();
+}
 function needMe(){
+  if(readOnly) return false;
   if(me) return true;
   const w=$("#who"); w.classList.remove("nudge"); void w.offsetWidth; w.classList.add("nudge");
   w.scrollIntoView({behavior:"smooth",block:"center"});
@@ -855,9 +893,9 @@ function visitForm(id, c){
 }
 function visitBox(id, d, c){
   if(!d.visitedAt) return null;
-  if(!me) return h("div",{class:"visitbox"}, h("div",{class:"vlock"},"Escolha no topo quem está usando para avaliar a visita."));
-  const o=other(me), mine=visitDone(d,me), theirs=visitDone(d,o);
-  if(!mine || c.vedit){
+  if(!me && !revealed(d)) return h("div",{class:"visitbox"}, h("div",{class:"vlock"}, readOnly? "Visitado. As notas aparecem quando os dois tiverem avaliado." : "Escolha no topo quem está usando para avaliar a visita."));
+  const o=other(me), mine=!me || visitDone(d,me), theirs=visitDone(d,o);
+  if(!mine || (me && c.vedit)){
     if(!c.vform || c.vform.who!==me) c.vform=visitForm(id,c);
     const box=h("div",{class:"vwrap"}, c.vform.el);
     c.vform.el.querySelector(".vlock")?.remove();
@@ -1159,7 +1197,7 @@ function render(){
 
   const list=$("#list");
   const who=$("#who");
-  who.classList.toggle("unset", !me);
+  who.classList.toggle("unset", !me && !readOnly);
   const toRate=[...items.values()].filter(needsMyRating).length, toEval=[...items.values()].filter(needsMyVisit).length;
   who.replaceChildren(h("span",{class:"wl"}, me? "Usando como:" : "Quem está usando?"),
     ...Object.entries(USERS).map(([u,x])=>h("button",{type:"button",role:"radio","aria-checked":me===u?"true":"false",style:`--uc:${x.c}`,onclick:()=>setMe(u)}, av(u), x.name)),
@@ -1171,6 +1209,8 @@ function render(){
       state.tab="visitados"; saveView(); render();
       const c=document.querySelector("#list .card.tovisit"); c?.scrollIntoView({behavior:"smooth",block:"center"});
     }}, `${toEval} visita${toEval>1?"s":""} para avaliar`) : null);
+  if(readOnly) who.replaceChildren(h("span",{class:"wl"},"Só visualização"));
+  who.append(sairBtn());
   renderSrcFilter();
   const vis=visible();
   const allFolded=vis.length>0 && vis.every(({id})=>isCollapsed(id));
@@ -1455,6 +1495,8 @@ function apiDb(){
   const API="/api/listings", subs=[];
   async function req(method, id, body){
     const r=await fetch(API+(id?"?id="+encodeURIComponent(id): me?"?me="+me : ""),{method, headers:{"content-type":"application/json"}, body:body&&JSON.stringify(body)});
+    if(r.status===401) showLogin();
+    if(r.headers.get("x-papel")) setPapel(r.headers.get("x-papel"));
     if(!r.ok){ const e=new Error(`API ${r.status}`); e.code=r.status===400?"invalid_argument":"api_error"; throw e; }
     return r.status===204? null : r.json();
   }
@@ -1498,6 +1540,7 @@ let pendingHash=null;
 function readHash(){
   const m=location.hash.match(/^#(import|sossego|found)=(.+)$/);
   if(!m) return;
+  if(readOnly){ history.replaceState(null,"",location.pathname+location.search); return; } // quem só visualiza não grava
   history.replaceState(null,"",location.pathname+location.search);
   try{ pendingHash={kind:m[1], payload:JSON.parse(decodeURIComponent(m[2]))}; }
   catch(e){ flash("Não consegui ler os dados enviados pelo botão.", true); return; }

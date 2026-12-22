@@ -7,6 +7,7 @@
 import { getOne, putOne } from "../lib/store.js";
 import { geocode } from "../lib/geocode.js";
 import { locked } from "../lib/lock.js";
+import { exige } from "../lib/auth.js";
 import { USERS, forViewer } from "../lib/visits.js";
 import { extract } from "../public/extract.js";
 
@@ -47,7 +48,7 @@ async function fetchPage(url) {
   return { html };
 }
 
-export async function POST(req) {
+export const POST = exige("editar", async req => {
   try {
     const id = new URL(req.url).searchParams.get("id");
     if (!id || !ID.test(id)) return json({ error: "id inválido" }, 400);
@@ -111,4 +112,4 @@ export async function POST(req) {
     console.error(e);
     return json({ error: e.message }, 500);
   }
-}
+});
